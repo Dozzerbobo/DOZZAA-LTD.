@@ -1,0 +1,122 @@
+// DOZZAA Platform — Database Schema
+// Run: npx prisma migrate dev --name init  (after setting DATABASE_URL)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql" // Supabase, Neon, or Railway Postgres
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id              String    @id @default(cuid())
+  name            String
+  email           String    @unique
+  passwordHash    String
+  businessName    String?
+  phone           String?
+  whatsappNumber  String?
+  country         String    @default("Nigeria")
+  createdAt       DateTime  @default(now())
+
+  planId          String    @default("starter") // starter | growth | scale
+  subscription    Subscription?
+  campaigns       Campaign[]
+  adCopies        AdCopy[]
+  connections     PlatformConnection[]
+  budgetAllocation BudgetAllocation?
+  notifPrefs      NotificationPref?
+}
+
+model Subscription {
+  id              String   @id @default(cuid())
+  user            User     @relation(fields: [userId], references: [id])
+  userId          String   @unique
+  planId          String   // starter | growth | scale
+  status          String   @default("active") // active | past_due | cancelled
+  paystackCustomerCode String?
+  paystackSubCode String?
+  currentPeriodEnd DateTime?
+  createdAt       DateTime @default(now())
+}
+
+model PlatformConnection {
+  id            String   @id @default(cuid())
+  user          User     @relation(fields: [userId], references: [id])
+  userId        String
+  platform      String   // meta | google | tiktok | twitter
+  accountId     String?
+  accountName   String?
+  accessToken   String?  // store encrypted at rest in production (see lib/crypto.ts)
+  refreshToken  String?
+  tokenExpiresAt DateTime?
+  isConnected   Boolean  @default(false)
+  lastSyncAt    DateTime?
+
+  @@unique([userId, platform])
+}
+
+model Campaign {
+  id              String   @id @default(cuid())
+  user            User     @relation(fields: [userId], references: [id])
+  userId          String
+  name            String
+  platform        String   // meta | google | tiktok | twitter
+  externalId      String?  // ID returned by the ad platform once actually launched
+  status          String   @default("draft") // draft | live | paused | ended
+  objective       String
+  budgetNaira     Int
+  spentNaira      Int      @default(0)
+  targetLocations String[]
+  startDate       DateTime
+  endDate         DateTime?
+  impressions     Int      @default(0)
+  clicks          Int      @default(0)
+  conversions     Int      @default(0)
+  roas            Float    @default(0)
+  ctr             Float    @default(0)
+  adCopies        AdCopy[]
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+model AdCopy {
+  id          String   @id @default(cuid())
+  user        User     @relation(fields: [userId], references: [id])
+  userId      String
+  campaign    Campaign? @relation(fields: [campaignId], references: [id])
+  campaignId  String?
+  platform    String
+  language    String   // en | pidgin | yoruba | igbo | hausa
+  variantLabel String
+  headline    String
+  body        String
+  cta         String
+  isApproved  Boolean  @default(false)
+  createdAt   DateTime @default(now())
+}
+
+model BudgetAllocation {
+  id            String  @id @default(cuid())
+  user          User    @relation(fields: [userId], references: [id])
+  userId        String  @unique
+  totalBudgetNaira Int
+  metaPercent   Int     @default(25)
+  googlePercent Int     @default(25)
+  tiktokPercent Int     @default(25)
+  twitterPercent Int    @default(25)
+  autoOptimize  Boolean @default(false)
+}
+
+model NotificationPref {
+  id                String  @id @default(cuid())
+  user              User    @relation(fields: [userId], references: [id])
+  userId            String  @unique
+  campaignAlerts    Boolean @default(true)
+  budgetWarnings    Boolean @default(true)
+  weeklyReports     Boolean @default(true)
+  aiRecommendations Boolean @default(false)
+  whatsappReports   Boolean @default(true)
+}
